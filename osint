@@ -1,0 +1,55 @@
+import telebot
+import requests
+from bs4 import BeautifulSoup
+
+bot = telebot.TeleBot("YOUR_BOT_TOKEN")
+
+@bot.message_handler(commands=['start'])
+def start(message):
+    bot.send_message(message.chat.id, "Привет! Я OSINT-бот. Используй команды:\n"
+                                     "/search [имя] - поиск по имени\n"
+                                     "/email [email] - поиск по email\n"
+                                     "/phone [телефон] - поиск по телефону")
+
+@bot.message_handler(commands=['search'])
+def search_name(message):
+    query = message.text.split(' ', 1)[1] if len(message.text.split(' ', 1)) > 1 else None
+    if query:
+        # Пример поиска в Google
+        url = f"https://www.google.com/search?q={query}"
+        headers = {"User-Agent": "Mozilla/5.0"}
+        response = requests.get(url, headers=headers)
+        soup = BeautifulSoup(response.text, 'html.parser')
+        results = []
+        for g in soup.find_all('div', class_='g'):
+            title = g.find('h3')
+            link = g.find('a')
+            if title and link:
+                results.append(f"{title.text}: {link['href']}")
+        bot.send_message(message.chat.id, "\n".join(results[:5]) if results else "Ничего не найдено")
+    else:
+        bot.send_message(message.chat.id, "Укажите имя для поиска")
+
+@bot.message_handler(commands=['email'])
+def search_email(message):
+    email = message.text.split(' ', 1)[1] if len(message.text.split(' ', 1)) > 1 else None
+    if email:
+        # Проверка утечек через HaveIBeenPwned (нужен API ключ)
+        # api_key = "YOUR_API_KEY"
+        # url = f"https://haveibeenpwned.com/api/v3/breachedaccount/{email}"
+        # headers = {"hibp-api-key": api_key}
+        # response = requests.get(url, headers=headers)
+        bot.send_message(message.chat.id, f"Проверка email {email} (требуется API ключ)")
+    else:
+        bot.send_message(message.chat.id, "Укажите email для проверки")
+
+@bot.message_handler(commands=['phone'])
+def search_phone(message):
+    phone = message.text.split(' ', 1)[1] if len(message.text.split(' ', 1)) > 1 else None
+    if phone:
+        bot.send_message(message.chat.id, f"Поиск по телефону {phone} (в разработке)")
+    else:
+        bot.send_message(message.chat.id, "Укажите телефон для поиска")
+
+if __name__ == '__main__':
+    bot.polling()
